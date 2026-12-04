@@ -51,8 +51,8 @@
       <article class="rounded-xl border border-gray-200 bg-white p-5 dark:border-ucs-800 dark:bg-ucs-900/40">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white">Provider</h3>
         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          Gmail or eGA. Current: <span class="font-medium text-gray-800 dark:text-ucs-100">{{ providerLabel(settings?.provider) }}</span>.
-          Environment: {{ providerLabel(settings?.envProvider) }}.
+          Every message tries eGA. If that send fails, Gmail delivers that message only, and the next message tries eGA again.
+          Current: <span class="font-medium text-gray-800 dark:text-ucs-100">{{ providerLabel(settings?.provider) }}</span>.
         </p>
         <div class="mt-3 grid gap-2 sm:grid-cols-2">
           <button v-for="option in providerOptions" :key="option.id" type="button" :disabled="saving || loading"
@@ -68,6 +68,27 @@
             <span class="mt-1 block text-[0.7rem] text-gray-500">{{ option.detail }}</span>
           </button>
         </div>
+        <form v-if="gmailSwitchOpen" class="mt-3 rounded-lg border border-gray-200 p-3 dark:border-ucs-800" @submit.prevent="confirmGmailSwitch">
+          <p class="text-xs text-gray-600 dark:text-gray-300">
+            A full switch sends every message with Gmail until you choose eGA again.
+            Enter <span class="font-mono">EMAIL_PROVIDER_SWITCH_PASSWORD</span>.
+          </p>
+          <p v-if="settings && !settings.health.gmailSwitchConfigured" class="mt-1 text-xs text-amber-700 dark:text-amber-300">
+            That password is not set on the server yet, so the switch stays locked.
+          </p>
+          <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+            <input v-model="switchPassword" type="password" autocomplete="off" placeholder="Switch password"
+              class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-ucs-700 dark:bg-ucs-950 dark:text-ucs-100" />
+            <button type="submit" :disabled="saving || !switchPassword"
+              class="rounded-lg bg-ucs-500 px-3 py-2 text-sm font-medium text-white hover:bg-ucs-600 disabled:opacity-50">
+              Switch to Gmail
+            </button>
+            <button type="button" class="rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-ucs-700"
+              @click="cancelGmailSwitch">
+              Cancel
+            </button>
+          </div>
+        </form>
       </article>
     </div>
 
@@ -167,6 +188,7 @@ interface EmailControlSettings {
   health: {
     gmailConfigured: boolean
     egaConfigured: boolean
+    gmailSwitchConfigured?: boolean
     gmailFrom: string
     egaFromName: string
     egaHost: string | null
@@ -183,20 +205,22 @@ const saving = ref(false)
 const testing = ref(false)
 const settings = ref<EmailControlSettings | null>(null)
 const testTo = ref(auth.user?.email || '')
+const gmailSwitchOpen = ref(false)
+const switchPassword = ref('')
 
 const providerOptions = computed(() => [
   {
     id: 'gmail' as const,
     label: 'Gmail',
     ready: Boolean(settings.value?.health.gmailConfigured),
-    detail: settings.value?.health.gmailFrom ? `From ${settings.value.health.gmailFrom}` : 'EMAIL_USERNAME and EMAIL_PASSWORD',
+    detail: 'Fallback for one failed eGA send. A full switch needs the environment password.',
   },
   {
     id: 'ega' as const,
     label: 'eGA',
     ready: Boolean(settings.value?.health.egaConfigured),
     detail: settings.value?.health.egaHost
-      ? `${settings.value.health.egaFromName} via ${settings.value.health.egaHost}`
+      ? `${settings.value.health.egaFromName} via ${settings.value.health.egaHost}. Used on every attempt.`
       : 'EGA_SMTP_HOST and EGA mailbox',
   },
 ])
@@ -273,18 +297,25 @@ async function load(page = activityPage.value) {
   }
 }
 
-async function save(body: { allowSending?: boolean; provider?: 'gmail' | 'ega' }) {
+function errorDetail(error: unknown, fallback: string) {
+  const data = (error as { response?: { data?: { message?: string; payload?: { message?: string } } } }).response?.data
+  return data?.message || data?.payload?.message || fallback
+}
+
+async function save(body: { allowSending?: boolean; provider?: 'gmail' | 'ega'; switchPassword?: string }) {
   saving.value = true
   try {
     await auth.apiClient.put('/user/admin/email-control', body)
+    gmailSwitchOpen.value = false
+    switchPassword.value = ''
     toast.add({ severity: 'success', summary: 'Email control', detail: 'Saved.', life: 2500 })
     await load()
   } catch (error) {
     toast.add({
       severity: 'error',
       summary: 'Email control',
-      detail: (error as { response?: { data?: { message?: string } } }).response?.data?.message || 'Could not save.',
-      life: 4000,
+      detail: errorDetail(error, 'Could not save.'),
+      life: 5000,
     })
     await load()
   } finally {
@@ -297,8 +328,28 @@ function setSending(allowSending: boolean) {
 }
 
 function setProvider(provider: 'gmail' | 'ega') {
-  if (settings.value?.provider === provider) return
+  if (settings.value?.provider === provider) {
+    gmailSwitchOpen.value = false
+    return
+  }
+  if (provider === 'gmail') {
+    switchPassword.value = ''
+    gmailSwitchOpen.value = true
+    return
+  }
+  gmailSwitchOpen.value = false
+  switchPassword.value = ''
   void save({ provider })
+}
+
+function cancelGmailSwitch() {
+  gmailSwitchOpen.value = false
+  switchPassword.value = ''
+}
+
+function confirmGmailSwitch() {
+  if (!switchPassword.value) return
+  void save({ provider: 'gmail', switchPassword: switchPassword.value })
 }
 
 async function sendTest() {
