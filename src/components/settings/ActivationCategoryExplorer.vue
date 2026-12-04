@@ -29,17 +29,22 @@
           {{ cat.label }}
         </button>
       </div>
-      <div v-if="showSelection" class="ml-auto flex flex-wrap items-center gap-2">
-        <button type="button"
-          class="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:border-ucs-400 dark:border-ucs-700 dark:text-ucs-200"
-          :disabled="!resendableRows.length || sendingChecked" @click="toggleAll">
-          {{ allChecked ? 'Uncheck all' : 'Check all' }}
-        </button>
-        <button type="button"
-          class="rounded-lg bg-ucs-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-ucs-600 disabled:cursor-not-allowed disabled:opacity-50"
-          :disabled="!selectedIds.length || sendingChecked" @click="resendChecked">
-          {{ sendingChecked ? 'Sending…' : `Send checked${selectedIds.length ? ` (${selectedIds.length})` : ''}` }}
-        </button>
+      <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <template v-if="showSelection">
+          <button type="button"
+            class="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:border-ucs-400 dark:border-ucs-700 dark:text-ucs-200"
+            :disabled="!resendableRows.length || sendingChecked" @click="toggleAll">
+            {{ allChecked ? 'Uncheck all' : 'Check all' }}
+          </button>
+          <button type="button"
+            class="rounded-lg bg-ucs-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-ucs-600 disabled:cursor-not-allowed disabled:opacity-50"
+            :disabled="!selectedIds.length || sendingChecked" @click="resendChecked">
+            {{ sendingChecked ? 'Sending…' : `Send checked${selectedIds.length ? ` (${selectedIds.length})` : ''}` }}
+          </button>
+        </template>
+        <input v-model="searchQuery" type="search" aria-label="Search activations by name or email"
+          placeholder="Name or email"
+          class="w-44 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-xs text-gray-800 placeholder:text-gray-400 dark:border-ucs-700 dark:bg-ucs-950 dark:text-ucs-100 dark:placeholder:text-gray-500" />
       </div>
     </div>
 
@@ -70,7 +75,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in rows" :key="row.id" class="border-t border-gray-100 dark:border-ucs-800">
+            <tr v-for="row in filteredRows" :key="row.id" class="border-t border-gray-100 dark:border-ucs-800">
               <td v-if="showSelection" class="px-3 py-2">
                 <button v-if="canResendRow(row)" type="button"
                   class="flex h-4 w-4 items-center justify-center rounded border text-[0.7rem]"
@@ -96,11 +101,18 @@
             </tr>
           </tbody>
         </table>
-        <p v-if="!loading && !rows.length" class="p-4 text-sm text-gray-500">No rows in this category.</p>
+        <p v-if="!loading && searchQuery.trim() && !filteredRows.length" class="p-4 text-sm text-gray-500">
+          No loaded rows match “{{ searchQuery.trim() }}”.
+        </p>
+        <p v-else-if="!loading && !rows.length" class="p-4 text-sm text-gray-500">No rows in this category.</p>
       </div>
-      <div v-if="total > rows.length"
+      <div v-if="searchQuery.trim() || total > rows.length"
         class="flex justify-between items-center px-3 py-2 border-t text-xs text-gray-500">
-        <span>Showing {{ rows.length }} of {{ total }}</span>
+        <span v-if="searchQuery.trim()">
+          {{ filteredRows.length }} match{{ filteredRows.length === 1 ? '' : 'es' }} in {{ rows.length }} loaded
+          <template v-if="total > rows.length"> of {{ total }}</template>
+        </span>
+        <span v-else>Showing {{ rows.length }} of {{ total }}</span>
         <button v-if="rows.length < total" type="button" class="text-ucs-600 hover:underline" :disabled="loading"
           @click="loadMore">
           Load more
@@ -209,6 +221,7 @@ const loading = ref(false)
 const resendingId = ref<number | null>(null)
 const selectedIds = ref<number[]>([])
 const sendingChecked = ref(false)
+const searchQuery = ref('')
 let fetchSerial = 0
 
 const activeLabel = computed(
@@ -223,7 +236,17 @@ const showSelection = computed(
     auth.hasPermission('activations:resend'),
 )
 
-const resendableRows = computed(() => rows.value.filter((row) => canResendRow(row)))
+const filteredRows = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase()
+  if (!query) return rows.value
+  return rows.value.filter((row) => {
+    const name = (row.fullName || '').toLowerCase()
+    const email = (row.email || '').toLowerCase()
+    return name.includes(query) || email.includes(query)
+  })
+})
+
+const resendableRows = computed(() => filteredRows.value.filter((row) => canResendRow(row)))
 
 const allChecked = computed(
   () => resendableRows.value.length > 0 && resendableRows.value.every((row) => selectedIds.value.includes(row.id)),
