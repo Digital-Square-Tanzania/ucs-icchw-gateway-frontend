@@ -13,6 +13,7 @@ import AddManagerUserView from '@/views/AddManagerUserView.vue'
 import AddDhis2UserView from '@/views/AddDhis2UserView.vue'
 import SettingsView from '@/views/SettingsView.vue'
 import AnalyticsView from '@/views/AnalyticsView.vue'
+import AuditView from '@/views/AuditView.vue'
 import { ANALYTICS_ROLES, type RoleName } from '@/constants/roles'
 import { canAccessUserTab, type UserSystem } from '@/utils/userTabPermissions'
 
@@ -78,6 +79,12 @@ const routes = [
     component: AnalyticsView,
     meta: { requiresAuth: true, roles: ANALYTICS_ROLES as RoleName[] },
   },
+  {
+    path: '/audit',
+    name: 'Audit',
+    component: AuditView,
+    meta: { requiresAuth: true, requiresAuditAccess: true },
+  },
   { path: '/:pathMatch(.*)*', name: 'NotFound', component: NotFoundView }, // Catch-all 404 route
 ]
 
@@ -117,6 +124,14 @@ router.beforeEach(async (to, from, next) => {
   if (to.path === '/analytics' && auth.permissions.length && !auth.canAccessAnalytics) {
     next(auth.homePath)
     return
+  }
+
+  if (to.path === '/audit') {
+    if (!auth.permissions.length) await auth.fetchProfile()
+    if (!auth.canAccessNav('/audit')) {
+      next(auth.homePath)
+      return
+    }
   }
 
   if (to.path === '/users' || to.path.startsWith('/adduser')) {

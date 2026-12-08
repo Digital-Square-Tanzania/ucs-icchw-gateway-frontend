@@ -98,6 +98,7 @@ export const useAuthStore = defineStore('auth', {
       if (state.permissions.includes('menu:analytics')) return '/analytics'
       if (state.permissions.includes('menu:users')) return '/users'
       if (state.permissions.includes('menu:settings')) return '/settings'
+      if (state.permissions.includes('menu:audit')) return '/audit'
       return '/dashboard'
     },
     canAccessNav: (state) => (path: string) => canAccessNavPath(state.permissions, path),

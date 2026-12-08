@@ -4,6 +4,7 @@ export const NAV_PATH_PERMISSION: Record<string, string> = {
   '/users': 'menu:users',
   '/analytics': 'menu:analytics',
   '/settings': 'menu:settings',
+  '/audit': 'menu:audit',
 }
 
 export function canAccessNavPath(permissions: string[], path: string): boolean {

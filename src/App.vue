@@ -13,11 +13,12 @@
     </div>
 
     <!-- Main links go here -->
-    <div id="right" class="flex flex-row justify-between w-1/3" v-if="auth.isAuthenticated">
+    <div id="right" class="flex flex-1 flex-row items-center justify-end pr-4" v-if="auth.isAuthenticated">
       <div id="links-area" class="p-5">
         <MainLink v-if="auth.canAccessNav('/dashboard')" route="/dashboard" title="Dashboard" />
         <MainLink v-if="auth.canAccessNav('/users')" route="/users" title="Users" />
         <MainLink v-if="auth.canAccessAnalytics" route="/analytics" title="Analytics" />
+        <MainLink v-if="auth.canAccessNav('/audit')" route="/audit" title="Audit" />
         <MainLink v-if="auth.canAccessSettings" route="/settings" title="Settings" />
       </div>
       <div id="user-area" class="relative p-4">
