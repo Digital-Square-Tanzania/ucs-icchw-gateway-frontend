@@ -115,8 +115,25 @@
     </article>
 
     <article class="rounded-xl border border-gray-200 bg-white p-5 dark:border-ucs-800 dark:bg-ucs-900/40">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-white">Recent deliveries</h3>
-      <p v-if="!settings?.activity?.length" class="mt-2 text-xs text-gray-500">No deliveries yet.</p>
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <h3 class="text-sm font-semibold text-gray-900 dark:text-white">Recent deliveries</h3>
+        <form class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row" @submit.prevent="applyEmailFilter">
+          <input v-model="emailQuery" type="search" placeholder="Filter by recipient email"
+            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 sm:w-72 dark:border-ucs-700 dark:bg-ucs-950 dark:text-ucs-100" />
+          <button type="submit" :disabled="loading"
+            class="rounded-lg bg-ucs-500 px-3 py-2 text-sm font-medium text-white hover:bg-ucs-600 disabled:opacity-50">
+            Filter
+          </button>
+          <button v-if="emailFilter" type="button" :disabled="loading"
+            class="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 dark:border-ucs-700 dark:text-ucs-100"
+            @click="clearEmailFilter">
+            Clear
+          </button>
+        </form>
+      </div>
+      <p v-if="!settings?.activity?.length" class="mt-2 text-xs text-gray-500">
+        {{ emailFilter ? `No deliveries for ${emailFilter}.` : 'No deliveries yet.' }}
+      </p>
       <div v-else class="mt-3 overflow-auto">
         <table class="min-w-full text-left text-xs">
           <thead class="text-gray-500">
@@ -195,7 +212,7 @@ interface EmailControlSettings {
   }
   stats: { open: number; expired: number; resent: number; activated: number }
   activity: EmailActivity[]
-  activityPage?: { page: number; pageSize: number; total: number; totalPages: number }
+  activityPage?: { page: number; pageSize: number; total: number; totalPages: number; email?: string }
 }
 
 const auth = useAuthStore()
@@ -227,6 +244,8 @@ const providerOptions = computed(() => [
 
 const ACTIVITY_PAGE_SIZE = 20
 const activityPage = ref(1)
+const emailQuery = ref('')
+const emailFilter = ref('')
 
 const activityMeta = computed(() => ({
   page: settings.value?.activityPage?.page ?? activityPage.value,
@@ -274,6 +293,19 @@ function goToActivityPage(page: number) {
   void load(page)
 }
 
+function applyEmailFilter() {
+  emailFilter.value = emailQuery.value.trim()
+  activityPage.value = 1
+  void load(1)
+}
+
+function clearEmailFilter() {
+  emailQuery.value = ''
+  emailFilter.value = ''
+  activityPage.value = 1
+  void load(1)
+}
+
 async function load(page = activityPage.value) {
   loading.value = true
   try {
@@ -281,6 +313,7 @@ async function load(page = activityPage.value) {
       page: String(page),
       pageSize: String(ACTIVITY_PAGE_SIZE),
     })
+    if (emailFilter.value) params.set('email', emailFilter.value)
     const response = await auth.apiClient.get<{ data?: EmailControlSettings }>(`/user/admin/email-control?${params}`)
     settings.value = response.data?.data ?? null
     activityPage.value = settings.value?.activityPage?.page ?? page
