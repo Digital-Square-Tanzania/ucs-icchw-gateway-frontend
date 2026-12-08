@@ -13,15 +13,15 @@
     </div>
 
     <!-- Main links go here -->
-    <div id="right" class="flex flex-1 flex-row items-center justify-end pr-4" v-if="auth.isAuthenticated">
-      <div id="links-area" class="p-5">
+    <div id="right" class="flex min-w-0 flex-1 flex-row items-start justify-end" v-if="auth.isAuthenticated">
+      <nav id="links-area" class="flex items-center whitespace-nowrap px-4 pt-5" aria-label="Main">
         <MainLink v-if="auth.canAccessNav('/dashboard')" route="/dashboard" title="Dashboard" />
         <MainLink v-if="auth.canAccessNav('/users')" route="/users" title="Users" />
         <MainLink v-if="auth.canAccessAnalytics" route="/analytics" title="Analytics" />
         <MainLink v-if="auth.canAccessNav('/audit')" route="/audit" title="Audit" />
         <MainLink v-if="auth.canAccessSettings" route="/settings" title="Settings" />
-      </div>
-      <div id="user-area" class="relative p-4">
+      </nav>
+      <div id="user-area" class="relative shrink-0 px-4 pt-3">
         <button
           type="button"
           class="flex max-w-48 items-center gap-2 rounded-lg px-2 py-2 font-semibold text-white hover:bg-white/10"
